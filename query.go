@@ -1,8 +1,16 @@
-// Package query lets you build and execute SQL chainable queries against a database of your choice, and defer execution of SQL until you wish to extract a count or array of models.
-
 // NB in order to allow cross-compilation, we exlude sqlite drivers by default
 // uncomment them to allow use of sqlite
 
+// Package query lets you build and execute SQL chainable queries against a database of your choice, and defer execution of SQL until you wish to extract a count or array of models.
+//
+// Security: values passed as args (to Where, OrWhere, Exec, Rows) and params (to Insert, Update)
+// are sent as bound parameters and are safe for user input. The SQL strings given to SQL, Select,
+// Where, OrWhere, AddJoinString, Order, Group, Having, Exec, Rows, ExecSQL and QuerySQL, and the col
+// given to WhereIn, are added to the query as they are and are NOT escaped. Only pass them well-defined SQL written
+// in code, never user input, or the query is open to SQL injection. Use ? placeholders and args
+// for any value from a user, and map user choices such as a sort order to fixed SQL strings.
+// Param keys given to Insert and Update are used as column names, so filter them against
+// a list of allowed columns first.
 package query
 
 import (
@@ -15,7 +23,9 @@ import (
 
 // FIXME - this package global should in theory be protected by a mutex, even if it is only for debugging
 
-// Debug sets whether we output debug statements for SQL
+// Debug sets whether we output debug statements for SQL.
+// When true, queries are printed to stdout together with their args and params,
+// which may include passwords, tokens or personal data, so do not enable it in production.
 var Debug bool
 
 func init() {
@@ -67,14 +77,18 @@ func New(t string, pk string) *Query {
 }
 
 // Exec the given sql and args against the database directly
-// Returning sql.Result (NB not rows)
+// Returning sql.Result (NB not rows).
+// The sql is not escaped and must only be well-defined SQL written in code, never user input;
+// pass any user values as args.
 func Exec(sql string, args ...interface{}) (sql.Result, error) {
 	results, err := database.Exec(sql, args...)
 	return results, err
 }
 
 // Rows executes the given sql and args against the database directly
-// Returning sql.Rows
+// Returning sql.Rows.
+// The sql is not escaped and must only be well-defined SQL written in code, never user input;
+// pass any user values as args.
 func Rows(sql string, args ...interface{}) (*sql.Rows, error) {
 	results, err := database.Query(sql, args...)
 	return results, err
@@ -545,7 +559,8 @@ func (q *Query) Conditions(funcs ...Func) *Query {
 }
 
 // SQL defines sql manually and overrides all other setters
-// Completely replaces all stored sql
+// Completely replaces all stored sql.
+// It is not escaped and must only be given well-defined SQL written in code, never user input.
 func (q *Query) SQL(sql string) *Query {
 	q.sql = sql
 	q.reset()
@@ -566,7 +581,9 @@ func (q *Query) Offset(offset int) *Query {
 	return q
 }
 
-// Where defines a WHERE clause on SQL - Additional calls add WHERE () AND () clauses
+// Where defines a WHERE clause on SQL - Additional calls add WHERE () AND () clauses.
+// The sql is not escaped and must only be well-defined SQL written in code, never user input;
+// use ? placeholders in sql and pass any user values as args.
 func (q *Query) Where(sql string, args ...interface{}) *Query {
 
 	if len(q.where) > 0 {
@@ -584,7 +601,9 @@ func (q *Query) Where(sql string, args ...interface{}) *Query {
 	return q
 }
 
-// OrWhere defines a where clause on SQL - Additional calls add WHERE () OR () clauses
+// OrWhere defines a where clause on SQL - Additional calls add WHERE () OR () clauses.
+// The sql is not escaped and must only be well-defined SQL written in code, never user input;
+// use ? placeholders in sql and pass any user values as args.
 func (q *Query) OrWhere(sql string, args ...interface{}) *Query {
 
 	if len(q.where) > 0 {
@@ -601,7 +620,8 @@ func (q *Query) OrWhere(sql string, args ...interface{}) *Query {
 }
 
 // WhereIn adds a Where clause which selects records IN() the given array
-// If IDs is an empty array, the query limit is set to 0
+// If IDs is an empty array, the query limit is set to 0.
+// The col is not escaped and must only be a column name written in code, never user input.
 func (q *Query) WhereIn(col string, IDs []int64) *Query {
 	// Return no results, so that when chaining callers
 	// don't have to check for empty arrays
@@ -658,14 +678,17 @@ func (q *Query) Join(otherModel string) *Query {
 	return q
 }
 
-// AddJoinString appends a fully specified join string to the list of joins
+// AddJoinString appends a fully specified join string to the list of joins.
+// It is not escaped and must only be given well-defined SQL written in code, never user input.
 func (q *Query) AddJoinString(joinSQL string) *Query {
 	q.join = fmt.Sprintf("%s %s", q.join, joinSQL)
 	q.reset()
 	return q
 }
 
-// Order defines ORDER BY sql
+// Order defines ORDER BY sql.
+// It is not escaped and must only be given well-defined SQL written in code, never user input;
+// map a user's choice of order to a fixed string instead.
 func (q *Query) Order(sql string) *Query {
 	if sql == "" {
 		q.order = ""
@@ -677,7 +700,8 @@ func (q *Query) Order(sql string) *Query {
 	return q
 }
 
-// Group defines GROUP BY sql
+// Group defines GROUP BY sql.
+// It is not escaped and must only be given well-defined SQL written in code, never user input.
 func (q *Query) Group(sql string) *Query {
 	if sql == "" {
 		q.group = ""
@@ -688,7 +712,8 @@ func (q *Query) Group(sql string) *Query {
 	return q
 }
 
-// Having defines HAVING sql
+// Having defines HAVING sql.
+// It is not escaped and must only be given well-defined SQL written in code, never user input.
 func (q *Query) Having(sql string) *Query {
 	if sql == "" {
 		q.having = ""
@@ -699,7 +724,8 @@ func (q *Query) Having(sql string) *Query {
 	return q
 }
 
-// Select defines SELECT  sql
+// Select defines SELECT  sql.
+// It is not escaped and must only be given well-defined SQL written in code, never user input.
 func (q *Query) Select(sql string) *Query {
 	q.sel = sql
 	q.reset()

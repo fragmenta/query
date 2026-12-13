@@ -11,7 +11,9 @@ import (
 // database is the package global db  - this reference is not exported outside the package.
 var database adapters.Database
 
-// OpenDatabase opens the database with the given options
+// OpenDatabase opens the database with the given options.
+// If opts["debug"] is "true", the adapter prints every query and its args to stdout,
+// which may include passwords, tokens or personal data, so do not enable it in production.
 func OpenDatabase(opts map[string]string) error {
 
 	// If we already have a db, return it
@@ -55,7 +57,9 @@ func SetMaxOpenConns(max int) {
 	database.SQLDB().SetMaxOpenConns(max)
 }
 
-// QuerySQL executes the given sql Query against our database, with arbitrary args
+// QuerySQL executes the given sql Query against our database, with arbitrary args.
+// The query is not escaped and must only be well-defined SQL written in code, never user input;
+// pass any user values as args.
 func QuerySQL(query string, args ...interface{}) (*sql.Rows, error) {
 	if database == nil {
 		return nil, fmt.Errorf("query: QuerySQL called with nil database")
@@ -65,7 +69,9 @@ func QuerySQL(query string, args ...interface{}) (*sql.Rows, error) {
 }
 
 // ExecSQL executes the given sql against our database with arbitrary args
-// NB returns sql.Result - not to be used when rows expected
+// NB returns sql.Result - not to be used when rows expected.
+// The query is not escaped and must only be well-defined SQL written in code, never user input;
+// pass any user values as args.
 func ExecSQL(query string, args ...interface{}) (sql.Result, error) {
 	if database == nil {
 		return nil, fmt.Errorf("query: ExecSQL called with nil database")
