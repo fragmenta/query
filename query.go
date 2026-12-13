@@ -414,7 +414,7 @@ func (q *Query) ResultFloat64(c string) (float64, error) {
 	case int:
 		f = float64(result[c].(int))
 	case int64:
-		f = float64(result[c].(int))
+		f = float64(result[c].(int64))
 	case string:
 		f, err = strconv.ParseFloat(result[c].(string), 64)
 		if err != nil {
