@@ -396,23 +396,27 @@ func (q *Query) ResultInt64(c string) (int64, error) {
 	if err != nil || result[c] == nil {
 		return 0, err
 	}
-	var i int64
-	switch result[c].(type) {
-	case int64:
-		i = result[c].(int64)
-	case int:
-		i = int64(result[c].(int))
-	case float64:
-		i = int64(result[c].(float64))
-	case string:
-		f, err := strconv.ParseFloat(result[c].(string), 64)
-		if err != nil {
-			return i, err
-		}
-		i = int64(f)
-	}
+	return toInt64(result[c])
+}
 
-	return i, nil
+// toInt64 converts a value scanned from the database to an int64,
+// returning an error if it is of a type which cannot be converted
+func toInt64(v interface{}) (int64, error) {
+	switch v := v.(type) {
+	case int64:
+		return v, nil
+	case int:
+		return int64(v), nil
+	case float64:
+		return int64(v), nil
+	case string:
+		f, err := strconv.ParseFloat(v, 64)
+		if err != nil {
+			return 0, err
+		}
+		return int64(f), nil
+	}
+	return 0, fmt.Errorf("query: cannot convert %T to int64", v)
 }
 
 // ResultFloat64 returns the first result from a query stored in the column named col as a float64.
@@ -485,9 +489,11 @@ func (q *Query) ResultIDs() []int64 {
 		return ids
 	}
 
+	// Skip any id which cannot be converted rather than panic
 	for _, r := range results {
-		if r["id"] != nil {
-			ids = append(ids, r["id"].(int64))
+		id, err := toInt64(r["id"])
+		if err == nil {
+			ids = append(ids, id)
 		}
 	}
 
@@ -503,12 +509,17 @@ func (q *Query) ResultIDSets(a, b string) map[int64][]int64 {
 		return idSets
 	}
 
+	// Skip any row where either id cannot be converted rather than panic
 	for _, r := range results {
-		if r[a] != nil && r[b] != nil {
-			av := r[a].(int64)
-			bv := r[b].(int64)
-			idSets[av] = append(idSets[av], bv)
+		av, err := toInt64(r[a])
+		if err != nil {
+			continue
 		}
+		bv, err := toInt64(r[b])
+		if err != nil {
+			continue
+		}
+		idSets[av] = append(idSets[av], bv)
 	}
 	if Debug {
 		fmt.Printf("#info ResultIDSets:%s\n", q.DebugString())
