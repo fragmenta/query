@@ -94,7 +94,8 @@ func (q *Query) Copy() *Query {
 		order:      q.order,
 		offset:     q.offset,
 		limit:      q.limit,
-		args:       q.args,
+		// Copy args so that appending to one query cannot overwrite the other's
+		args: append([]interface{}(nil), q.args...),
 	}
 }
 
@@ -576,13 +577,8 @@ func (q *Query) Where(sql string, args ...interface{}) *Query {
 
 	// NB this assumes that args are only supplied for where clauses
 	// this may be an incorrect assumption!
-	if args != nil {
-		if q.args == nil {
-			q.args = args
-		} else {
-			q.args = append(q.args, args...)
-		}
-	}
+	// Always append, so q.args never shares the caller's slice
+	q.args = append(q.args, args...)
 
 	q.reset()
 	return q
@@ -597,13 +593,8 @@ func (q *Query) OrWhere(sql string, args ...interface{}) *Query {
 		q.where = fmt.Sprintf("WHERE (%s)", sql)
 	}
 
-	if args != nil {
-		if q.args == nil {
-			q.args = args
-		} else {
-			q.args = append(q.args, args...)
-		}
-	}
+	// Always append, so q.args never shares the caller's slice
+	q.args = append(q.args, args...)
 
 	q.reset()
 	return q
