@@ -4,6 +4,7 @@ package adapters
 import (
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -84,9 +85,10 @@ func (db *Adapter) ParseTime(s string) (time.Time, error) {
 	return t, err
 }
 
-// QuoteField quotes a table name or column name
+// QuoteField quotes a table name or column name,
+// doubling any quotes within it so the name cannot end the quoting early
 func (db *Adapter) QuoteField(name string) string {
-	return fmt.Sprintf(`"%s"`, name)
+	return `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
 }
 
 // InsertSQL provides extra SQL for end of insert statement (RETURNING for psql)

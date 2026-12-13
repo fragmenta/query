@@ -3,6 +3,7 @@ package adapters
 import (
 	"database/sql"
 	"fmt"
+	"strings"
 
 	// Mysql driver
 	_ "github.com/go-sql-driver/mysql"
@@ -95,9 +96,10 @@ func (db *MysqlAdapter) Exec(query string, args ...interface{}) (sql.Result, err
 	return db.performExec(db.sqlDB, db.debug, query, args...)
 }
 
-// QuoteField quotes a table name or column name
+// QuoteField quotes a table name or column name,
+// doubling any backticks within it so the name cannot end the quoting early
 func (db *MysqlAdapter) QuoteField(name string) string {
-	return fmt.Sprintf("`%s`", name)
+	return "`" + strings.ReplaceAll(name, "`", "``") + "`"
 }
 
 // Insert a record with params and return the id - psql behaves differently
