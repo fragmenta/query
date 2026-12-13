@@ -103,25 +103,15 @@ func (db *MysqlAdapter) QuoteField(name string) string {
 // Insert a record with params and return the id - psql behaves differently
 func (db *MysqlAdapter) Insert(query string, args ...interface{}) (id int64, err error) {
 
-	tx, err := db.sqlDB.Begin()
-	if err != nil {
-		return 0, err
-	}
-
 	// Execute the sql using db
 	result, err := db.Exec(query, args...)
 	if err != nil {
 		return 0, err
 	}
 
-	// TODO - check this works on mysql under load with concurrent connections
-	// fine if connection not shared
+	// The driver reads the id from this insert's own response,
+	// so it is correct under concurrent use without a transaction
 	id, err = result.LastInsertId()
-	if err != nil {
-		return 0, err
-	}
-
-	err = tx.Commit()
 	if err != nil {
 		return 0, err
 	}
